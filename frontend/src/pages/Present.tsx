@@ -4,6 +4,9 @@ import { useParams } from 'react-router-dom'
 import { adminApi, adminToken, ApiError, publicApi, step, type ScreenState } from '../api'
 import { Backdrop } from '../components/Backdrop'
 import { ResultView } from '../components/ResultView'
+import { SoundControl } from '../components/SoundControl'
+import { track } from '../music'
+import { sound } from '../sound'
 import { joinUrl, usePolling } from '../hooks'
 
 /**
@@ -18,6 +21,9 @@ export function Present() {
   const [showHelp, setShowHelp] = useState(true)
   const eventId = useRef<number | null>(null)
   const busy = useRef(false)
+  const [questionMusic, setQuestionMusic] = useStoredFlag('livepoll.sound.questionMusic', false)
+  const [ding, setDing] = useStoredFlag('livepoll.sound.ding', true)
+  usePollSound(screen, questionMusic, ding)
 
   usePolling(async () => {
     try {
@@ -133,12 +139,63 @@ export function Present() {
           <footer className="stage-footer">응답 {screen.responseCount}명 · 접속 {screen.participantCount}명</footer>
         </div>
       )}
+      <SoundControl>
+        <button className={`sound-toggle ${questionMusic ? 'on' : ''}`} onClick={() => setQuestionMusic(!questionMusic)}>
+          질문 중 음악 {questionMusic ? '켬' : '끔'}
+        </button>
+        <button className={`sound-toggle ${ding ? 'on' : ''}`} onClick={() => setDing(!ding)}>
+          새 답변 알림음 {ding ? '켬' : '끔'}
+        </button>
+      </SoundControl>
       {showHelp && (
         <div className="help">
-          → / 스페이스 다음 · ← 이전 · H 결과 가리기/보이기 · F 전체화면 · ? 도움말
+          → / 스페이스 다음 · ← 이전 · H 결과 가리기/보이기 · F 전체화면 · M 음소거 · ? 도움말
         </div>
       )}
       {toast && <div className="toast">{toast}</div>}
     </Backdrop>
   )
+}
+
+/** 이 브라우저에 저장되는 켬/끔 설정. */
+function useStoredFlag(key: string, initial: boolean): [boolean, (v: boolean) => void] {
+  const [value, setValue] = useState(() => {
+    const saved = localStorage.getItem(key)
+    return saved == null ? initial : saved === '1'
+  })
+  return [value, (v: boolean) => {
+    localStorage.setItem(key, v ? '1' : '0')
+    setValue(v)
+  }]
+}
+
+/**
+ * 장면에 맞는 소리.
+ * - 대기 화면: 대기 음악 / 질문 중: "질문 중 음악"을 켰을 때만 잔잔한 음악 (토크 진행에 방해되지 않게 기본은 조용히)
+ * - 같은 질문에 새 답변이 들어오면 작은 "띵" (너무 자주 울리지 않게 0.4초에 한 번까지)
+ */
+function usePollSound(s: ScreenState | null, questionMusic: boolean, ding: boolean) {
+  const loaded = s != null
+  const onQuestion = s?.question != null
+  const { lobby, question } = s?.music ?? { lobby: null, question: null }
+  useEffect(() => {
+    if (!loaded) return
+    sound.playMusic(onQuestion ? (questionMusic ? track('question', question) : null) : track('lobby', lobby))
+  }, [loaded, onQuestion, questionMusic, lobby, question])
+
+  const last = useRef<{ question: number | null; count: number; at: number } | null>(null)
+  const questionId = s?.question?.id ?? null
+  const count = s?.responseCount ?? 0
+  useEffect(() => {
+    const before = last.current
+    const now = Date.now()
+    if (before && ding && questionId != null && before.question === questionId && count > before.count && now - before.at > 400) {
+      sound.sfx('ding')
+      last.current = { question: questionId, count, at: now }
+      return
+    }
+    last.current = { question: questionId, count, at: before?.at ?? 0 }
+  }, [questionId, count, ding])
+
+  useEffect(() => () => sound.playMusic(null), [])
 }

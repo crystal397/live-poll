@@ -1,6 +1,7 @@
 package com.livepoll.web;
 
 import com.livepoll.config.AdminAuth;
+import com.livepoll.domain.MusicScene;
 import com.livepoll.service.EventService;
 import com.livepoll.service.ResponseService;
 import com.livepoll.web.Dto.AdminLive;
@@ -93,6 +94,24 @@ public class AdminController {
     @DeleteMapping("/events/{id}/background")
     public EventDetail clearBackground(@PathVariable long id) {
         return events.clearBackground(id);
+    }
+
+    @PostMapping(path = "/events/{id}/music/{scene}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public EventDetail music(@PathVariable long id, @PathVariable String scene, @RequestParam("file") MultipartFile file) {
+        return events.setMusic(id, scene(scene), file);
+    }
+
+    @DeleteMapping("/events/{id}/music/{scene}")
+    public EventDetail clearMusic(@PathVariable long id, @PathVariable String scene) {
+        return events.clearMusic(id, scene(scene));
+    }
+
+    private static MusicScene scene(String value) {
+        try {
+            return MusicScene.valueOf(value.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw ApiException.notFound("음악 장면");
+        }
     }
 
     // ---------- 질문

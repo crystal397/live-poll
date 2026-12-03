@@ -29,6 +29,9 @@ export interface Results {
   average: number | null
 }
 
+/** 장면별로 올린 음악 파일 주소. null 이면 기본 곡. */
+export interface Music { lobby: string | null; question: string | null }
+
 export interface ParticipantState {
   version: number
   title: string
@@ -49,6 +52,7 @@ export interface ScreenState {
   participantCount: number
   responseCount: number
   results: Results | null
+  music: Music
 }
 
 export interface EventSummary {
@@ -68,6 +72,7 @@ export interface EventDetail {
   currentQuestionId: number | null
   resultsHidden: boolean
   questions: QuestionView[]
+  music: Music
 }
 
 export interface AdminLive {
@@ -170,6 +175,12 @@ export const adminApi = {
     return admin<EventDetail>('POST', `/api/admin/events/${id}/background`, form)
   },
   clearBackground: (id: number) => admin<EventDetail>('DELETE', `/api/admin/events/${id}/background`),
+  uploadMusic: (id: number, scene: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return admin<EventDetail>('POST', `/api/admin/events/${id}/music/${scene}`, form)
+  },
+  clearMusic: (id: number, scene: string) => admin<EventDetail>('DELETE', `/api/admin/events/${id}/music/${scene}`),
   addQuestion: (eventId: number, q: QuestionRequest) => admin<QuestionView>('POST', `/api/admin/events/${eventId}/questions`, q),
   updateQuestion: (questionId: number, q: QuestionRequest) => admin<QuestionView>('PUT', `/api/admin/questions/${questionId}`, q),
   deleteQuestion: (questionId: number) => admin<EventDetail>('DELETE', `/api/admin/questions/${questionId}`),

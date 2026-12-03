@@ -35,6 +35,13 @@ public class PollEvent {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** 장면별로 올린 음악 파일 이름. null 이면 기본 곡. */
+    @Column(name = "music_lobby", length = 100)
+    private String musicLobby;
+
+    @Column(name = "music_question", length = 100)
+    private String musicQuestion;
+
     protected PollEvent() {
     }
 
@@ -55,4 +62,18 @@ public class PollEvent {
     public boolean isResultsHidden() { return resultsHidden; }
     public void setResultsHidden(boolean resultsHidden) { this.resultsHidden = resultsHidden; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public String getMusic(MusicScene scene) {
+        return switch (scene) {
+            case LOBBY -> musicLobby;
+            case QUESTION -> musicQuestion;
+        };
+    }
+
+    public void setMusic(MusicScene scene, String file) {
+        switch (scene) {
+            case LOBBY -> musicLobby = file;
+            case QUESTION -> musicQuestion = file;
+        }
+    }
 }

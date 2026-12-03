@@ -1,6 +1,9 @@
 package com.livepoll.web;
 
+import com.livepoll.domain.MusicScene;
+import com.livepoll.domain.PollEvent;
 import com.livepoll.domain.Question;
+import com.livepoll.service.FileStorage;
 import com.livepoll.domain.QuestionType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -37,6 +40,13 @@ public final class Dto {
     public record Results(List<WordCount> words, List<AnswerItem> answers, List<Long> counts, Double average) {
     }
 
+    /** 장면별로 올린 음악 파일 주소. null 이면 화면이 기본 곡을 튼다. */
+    public record Music(String lobby, String question) {
+        public static Music of(PollEvent e) {
+            return new Music(FileStorage.url(e.getMusic(MusicScene.LOBBY)), FileStorage.url(e.getMusic(MusicScene.QUESTION)));
+        }
+    }
+
     // ---------- 참가자·진행자 화면 ----------
 
     public record ParticipantState(long version, String title, String backgroundUrl,
@@ -51,7 +61,7 @@ public final class Dto {
     public record ScreenState(long version, String code, String title, String backgroundUrl,
                               QuestionView question, int questionIndex, int questionCount,
                               boolean resultsHidden, int participantCount, long responseCount,
-                              Results results) {
+                              Results results, Music music) {
     }
 
     // ---------- 관리자 ----------
@@ -70,7 +80,8 @@ public final class Dto {
     }
 
     public record EventDetail(long id, String code, String title, String backgroundUrl,
-                              Long currentQuestionId, boolean resultsHidden, List<QuestionView> questions) {
+                              Long currentQuestionId, boolean resultsHidden, List<QuestionView> questions,
+                              Music music) {
     }
 
     public record QuestionRequest(@NotNull QuestionType type,

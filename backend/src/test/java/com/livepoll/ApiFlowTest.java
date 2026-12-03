@@ -184,4 +184,40 @@ class ApiFlowTest {
         mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
         mvc.perform(get("/api/files/..%2F..%2Fsecret.png")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void 장면별_음악을_올리고_지울_수_있다() throws Exception {
+        String token = token();
+        String event = mvc.perform(admin(post("/api/admin/events"), token).content(json("{'title':'t'}")))
+                .andReturn().getResponse().getContentAsString();
+        int eventId = JsonPath.read(event, "$.id");
+        String code = JsonPath.read(event, "$.code");
+
+        // 음악이 아닌 파일은 거절
+        mvc.perform(multipart("/api/admin/events/" + eventId + "/music/lobby")
+                        .file(new MockMultipartFile("file", "a.mp3", "audio/mpeg", "hello".getBytes()))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+        // 없는 장면
+        mvc.perform(multipart("/api/admin/events/" + eventId + "/music/podium")
+                        .file(new MockMultipartFile("file", "a.mp3", "audio/mpeg", new byte[]{'I', 'D', '3', 4, 0, 0}))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+
+        byte[] mp3 = {'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0, 0, 0};
+        String detail = mvc.perform(multipart("/api/admin/events/" + eventId + "/music/lobby")
+                        .file(new MockMultipartFile("file", "song.mp3", "audio/mpeg", mp3))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String url = JsonPath.read(detail, "$.music.lobby");
+        assertThat(url).endsWith(".mp3");
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("audio/mpeg"));
+        mvc.perform(get("/api/p/" + code + "/screen"))
+                .andExpect(jsonPath("$.music.lobby").value(url))
+                .andExpect(jsonPath("$.music.question").doesNotExist());
+
+        mvc.perform(admin(delete("/api/admin/events/" + eventId + "/music/lobby"), token))
+                .andExpect(jsonPath("$.music.lobby").doesNotExist());
+        mvc.perform(get(url)).andExpect(status().isNotFound()); // 파일도 지워진다
+    }
 }

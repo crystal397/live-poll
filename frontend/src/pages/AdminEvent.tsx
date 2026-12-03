@@ -5,6 +5,8 @@ import {
   type AdminLive, type EventDetail, type QuestionRequest, type QuestionType, type QuestionView,
 } from '../api'
 import { ResultView } from '../components/ResultView'
+import { MusicSlots } from '../components/SoundControl'
+import { DEFAULT_MUSIC } from '../music'
 import { joinUrl, usePolling } from '../hooks'
 
 type Tab = 'questions' | 'live' | 'settings'
@@ -322,6 +324,15 @@ function SettingsTab({ event, run }: { event: EventDetail; run: Run }) {
           {event.backgroundUrl && <button className="btn ghost" onClick={() => run(() => adminApi.clearBackground(event.id))}>배경 지우기</button>}
         </div>
       </div>
+
+      <MusicSlots
+        slots={[
+          { scene: 'lobby', label: '대기 화면', hint: 'QR 안내가 떠 있을 때', uploaded: event.music.lobby, fallback: DEFAULT_MUSIC.lobby },
+          { scene: 'question', label: '질문 중', hint: "진행자 화면에서 '질문 중 음악'을 켰을 때만", uploaded: event.music.question, fallback: DEFAULT_MUSIC.question },
+        ]}
+        onUpload={(scene, file) => run(() => adminApi.uploadMusic(event.id, scene, file))}
+        onClear={(scene) => run(() => adminApi.clearMusic(event.id, scene))}
+      />
 
       <div className="panel stack">
         <b>결과</b>

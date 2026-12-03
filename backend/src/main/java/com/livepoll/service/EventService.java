@@ -1,5 +1,6 @@
 package com.livepoll.service;
 
+import com.livepoll.domain.MusicScene;
 import com.livepoll.domain.PollEvent;
 import com.livepoll.domain.PollEventRepository;
 import com.livepoll.domain.Question;
@@ -10,6 +11,7 @@ import com.livepoll.web.ApiException;
 import com.livepoll.web.Dto.AdminLive;
 import com.livepoll.web.Dto.EventDetail;
 import com.livepoll.web.Dto.EventSummary;
+import com.livepoll.web.Dto.Music;
 import com.livepoll.web.Dto.ParticipantState;
 import com.livepoll.web.Dto.QuestionRequest;
 import com.livepoll.web.Dto.QuestionView;
@@ -70,7 +72,7 @@ public class EventService {
         PollEvent e = event(eventId);
         List<QuestionView> qs = questions.findByEventIdOrderBySortOrderAsc(eventId).stream().map(QuestionView::of).toList();
         return new EventDetail(e.getId(), e.getCode(), e.getTitle(), FileStorage.url(e.getBackgroundImage()),
-                e.getCurrentQuestionId(), e.isResultsHidden(), qs);
+                e.getCurrentQuestionId(), e.isResultsHidden(), qs, Music.of(e));
     }
 
     public EventDetail rename(long eventId, String title) {
@@ -82,6 +84,7 @@ public class EventService {
     public void delete(long eventId) {
         PollEvent e = event(eventId);
         String background = e.getBackgroundImage();
+        List<String> music = java.util.Arrays.stream(MusicScene.values()).map(e::getMusic).toList();
         List<Long> ids = questions.findByEventIdOrderBySortOrderAsc(eventId).stream().map(Question::getId).toList();
         if (!ids.isEmpty()) {
             responses.deleteByQuestionIds(ids);
@@ -90,6 +93,23 @@ public class EventService {
         events.delete(e);
         live.forget(e.getCode(), eventId);
         files.delete(background);
+        music.forEach(files::delete);
+    }
+
+    /** 장면별 배경 음악 파일 올리기 (기본 곡 대신 재생). */
+    public EventDetail setMusic(long eventId, MusicScene scene, MultipartFile file) {
+        PollEvent e = event(eventId);
+        String old = e.getMusic(scene);
+        e.setMusic(scene, files.saveAudio(file));
+        files.delete(old);
+        return detail(eventId);
+    }
+
+    public EventDetail clearMusic(long eventId, MusicScene scene) {
+        PollEvent e = event(eventId);
+        files.delete(e.getMusic(scene));
+        e.setMusic(scene, null);
+        return detail(eventId);
     }
 
     public EventDetail setBackground(long eventId, MultipartFile file) {
@@ -273,12 +293,12 @@ public class EventService {
         int index = q == null ? -1 : all.indexOf(q);
         if (q == null) {
             return new ScreenState(live.version(eventId), e.getCode(), e.getTitle(), FileStorage.url(e.getBackgroundImage()),
-                    null, index, all.size(), e.isResultsHidden(), live.participantCount(eventId), 0, null);
+                    null, index, all.size(), e.isResultsHidden(), live.participantCount(eventId), 0, null, Music.of(e));
         }
         List<Response> rs = responses.findByQuestionIdOrderByCreatedAtDescIdDesc(q.getId());
         return new ScreenState(live.version(eventId), e.getCode(), e.getTitle(), FileStorage.url(e.getBackgroundImage()),
                 QuestionView.of(q), index, all.size(), e.isResultsHidden(), live.participantCount(eventId),
-                countParticipants(rs), e.isResultsHidden() ? null : Answers.summarize(q, rs, false));
+                countParticipants(rs), e.isResultsHidden() ? null : Answers.summarize(q, rs, false), Music.of(e));
     }
 
     @Transactional(readOnly = true)
