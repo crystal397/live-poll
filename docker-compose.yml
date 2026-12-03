@@ -1,0 +1,42 @@
+# 실행: docker compose up -d --build   →   http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: livepoll
+      POSTGRES_USER: livepoll
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-livepoll}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livepoll -d livepoll"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/livepoll
+      DB_USER: livepoll
+      DB_PASSWORD: ${DB_PASSWORD:-livepoll}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?.env 파일에 ADMIN_PASSWORD 를 지정하세요}
+    volumes:
+      - uploads:/data/uploads
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  uploads:
